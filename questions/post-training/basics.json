@@ -1,0 +1,92 @@
+[
+  {
+    "id": "post-basic-001",
+    "module": "后训练基础",
+    "difficulty": 1,
+    "question": "LLM 后训练要解决什么问题？它和预训练、普通应用层 Prompt 优化有什么区别？",
+    "answer": "### 核心结论\n\n后训练是在已有 base 或 instruct 模型上，用更贴近目标行为的数据和优化目标继续塑形模型行为。它不负责从零学习语言能力，而是让模型更会按任务格式、工具协议、偏好边界和业务评价标准行动。\n\n### 拆解\n\n1. 预训练主要学习通用语言、知识和模式，成本高、数据量巨大，通常不是业务团队日常能重做的阶段。\n2. Prompt 优化只改变单次上下文，不改变模型参数，适合快速迭代但稳定性和可迁移性有限。\n3. SFT、DPO、GRPO 等后训练会更新 adapter 或模型权重，让模型在相似任务上更稳定复现目标行为。\n4. 真实项目里后训练必须和评测集、数据版本、失败归因一起做，否则只是把错误模式写进权重。\n\n### 结合你的项目\n\n你的 AirportAlertGym 项目不是训练 CV detector，而是训练一个会查 Evidence Pack、runtime log 和 media manifest 的告警调查策略。这正是后训练的典型边界：把“怎么查证据、怎么保守归因”蒸馏进语言模型策略，而不是让模型凭空判断画面。\n\n### 面试防御\n\n面试时不要把后训练讲成万能增强。更稳的说法是：当 Prompt + RAG 已经跑通但工具顺序、输出格式、边界判断仍不稳定时，才考虑用高质量轨迹或偏好数据做参数级固化。\n\n### 追问点\n\n- 为什么很多业务场景先做 Prompt/RAG，而不是直接微调？\n- 后训练会带来哪些新的回归风险？",
+    "tags": ["后训练", "预训练", "Prompt", "AirportAlertGym"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-basic-002",
+    "module": "后训练基础",
+    "difficulty": 1,
+    "question": "SFT、DPO、GRPO 在后训练流水线里各自扮演什么角色？",
+    "answer": "### 核心结论\n\nSFT 负责模仿高质量示范，DPO 负责从偏好对中学习“哪个回答更好”，GRPO 这类强化学习方法更适合把可计算 reward 写进多步决策或工具使用过程。\n\n### 拆解\n\n1. SFT 的输入通常是 instruction、messages 或 tool-use trajectory，目标是让模型复现 teacher 行为。\n2. DPO 不需要显式 rollout 环境，直接用 chosen/rejected pair 优化偏好，但 pair 质量会强烈影响方向。\n3. GRPO 更适合有 reward function 的场景，可以把 exact match、tool order、unsupported claim 等指标组合成奖励。\n4. 三者不是线性必选流程，成熟做法是用评测失败模式决定下一步该用哪种训练。\n\n### 结合你的项目\n\n你的路径很清楚：Qwen2.5-14B SFT v2 先把调查协议学稳；DPO 暴露 taxonomy drift，held-out exact 掉到 0.3514；随后 GRPO 把业务边界写入 reward component，完成 failure-slice repair。\n\n### 面试防御\n\n被问“为什么不直接 DPO/RL”时，可以回答：没有稳定 SFT policy 和可复现 harness，偏好学习很容易优化到错误标签；先用 SFT 建立可控 baseline，再用 DPO/GRPO修边界更稳。\n\n### 追问点\n\n- DPO 为什么可能比 SFT 更差？\n- GRPO 比 SFT 多解决了哪类问题？",
+    "tags": ["SFT", "DPO", "GRPO", "训练阶段"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-basic-003",
+    "module": "后训练基础",
+    "difficulty": 1,
+    "question": "继续预训练、指令微调和 LoRA 适配应该如何区分使用场景？",
+    "answer": "### 核心结论\n\n继续预训练偏向补领域语料分布，指令微调偏向塑造任务行为，LoRA/QLoRA 是低成本参数高效训练手段。它们解决的问题不同，不能都叫“微调”后混在一起讲。\n\n### 拆解\n\n1. 继续预训练使用大量无监督领域文本，适合补术语、文风和领域知识分布，但容易遗忘通用能力。\n2. 指令微调使用成对或多轮示范数据，适合让模型学会格式、步骤、工具调用和回答风格。\n3. LoRA 在低秩矩阵上训练少量参数，适合快速适配；QLoRA 再叠加 4bit 量化降低显存。\n4. 如果问题是实时知识缺失，优先 RAG；如果问题是行为不稳定，再考虑 SFT 或偏好训练。\n\n### 结合你的项目\n\n你在机场告警调查里用 QLoRA 训 Qwen2.5-14B，是因为目标是让模型稳定复现五步调查协议和保守归因格式，而不是让模型记住所有机场文档。知识和证据仍从 Evidence Pack 与工具里来。\n\n### 面试防御\n\n面试中要主动说边界：领域知识进入外部检索和工具，后训练只固化“怎么用证据”。这能避免被追问“为什么不用继续预训练把知识塞进去”。\n\n### 追问点\n\n- 什么情况下继续预训练比 RAG 更合适？\n- LoRA 和全量微调的取舍是什么？",
+    "tags": ["继续预训练", "SFT", "LoRA", "QLoRA"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-basic-004",
+    "module": "后训练基础",
+    "difficulty": 2,
+    "question": "为什么 Agent 场景里的后训练对象通常是“策略”而不是“事实知识”？",
+    "answer": "### 核心结论\n\nAgent 的核心价值在于按目标选择工具、读取状态、校验证据并决定下一步。事实知识可能随时间变化，更适合放在工具、RAG 和数据库里；后训练更适合固化可复用的决策策略。\n\n### 拆解\n\n1. 如果把事实直接训练进模型，知识更新成本高，也难以追溯来源。\n2. 工具使用策略、失败恢复、拒答边界和输出 schema 相对稳定，适合用轨迹数据训练。\n3. Agent 需要面对外部状态，模型必须先查工具再回答，不能把参数记忆当真相来源。\n4. 策略训练仍然要受评测约束，否则模型可能学会看似合理但不可验证的捷径。\n\n### 结合你的项目\n\nAirportAlertGym 的关键不是让模型知道某条 Brake 事件真相，而是让它学会 `get_enter_event → find_brake_events → get_track_lifecycle → get_alert_media → classify_episode` 的调查协议。runtime log 和 event JSON 是每次 rollout 的外部证据。\n\n### 面试防御\n\n回答时可以强调“参数学流程，工具给事实”。这句话能把你的项目和普通问答微调区分开，也能解释为什么 unsupported detector claim 必须作为硬指标压住。\n\n### 追问点\n\n- Agent 后训练为什么要保留工具模拟器？\n- 参数记忆和 Evidence Ledger 的职责边界是什么？",
+    "tags": ["Agent", "策略学习", "工具调用", "runtime log"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-basic-005",
+    "module": "后训练基础",
+    "difficulty": 2,
+    "question": "如何判断一个 LLM 应用已经到了需要后训练的阶段？",
+    "answer": "### 核心结论\n\n需要后训练通常不是因为模型“还不够聪明”，而是因为已经有稳定任务、稳定评测和可复现失败模式，且 Prompt/RAG/规则修补的边际收益下降。\n\n### 拆解\n\n1. 先确认任务定义稳定，包括输入、输出、工具协议、错误类型和人工验收标准。\n2. 再确认已有 baseline，例如 Prompt/RAG 版本在 Golden Set 上暴露固定 failure slice。\n3. 如果失败来自检索漏召、证据缺失或工具 bug，应先修系统，不应急着训练模型。\n4. 如果失败来自模型经常不按步骤、格式漂移、边界判断不稳，可以考虑 SFT 或偏好训练。\n\n### 结合你的项目\n\n你的项目路径是合格的：先有 rule/strict/DeepSeek baseline，再有 SFT harness，再把 Qwen2.5-14B adapter 接回同一套 eval。这个顺序比“先训一个模型再找指标证明它好”更能让面试官信服。\n\n### 面试防御\n\n面试时可以用一句话压住风险：后训练是工程闭环的最后一段，不是第一反应；没有可复现评测集的微调，本质上只是昂贵的 Prompt 调参。\n\n### 追问点\n\n- 哪些 failure 不应该靠微调解决？\n- 为什么后训练前必须先有 baseline？",
+    "tags": ["决策标准", "Baseline", "Golden Set", "评测"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-basic-006",
+    "module": "后训练基础",
+    "difficulty": 2,
+    "question": "后训练中的“对齐”到底在对齐什么？是对齐人类偏好还是业务指标？",
+    "answer": "### 核心结论\n\n对齐可以对齐人类偏好、安全规则、产品风格，也可以对齐明确业务指标。企业场景里最重要的是把抽象偏好落成可测的任务成功标准和风险边界。\n\n### 拆解\n\n1. 开放聊天模型强调有用、无害、诚实等泛化偏好。\n2. 垂直业务模型更强调格式正确、证据充分、引用可靠、动作安全和失败时保守。\n3. 如果偏好标注没有统一 taxonomy，DPO 这类方法会把模型推向错误边界。\n4. 对齐目标需要进入 evaluation、reward 或 release gate，而不能只写在 prompt 里。\n\n### 结合你的项目\n\n你的 DPO 失败就是典型教训：preference pair 把 taxonomy 推向 `track_lost_or_reenter_suspected` 和非 canonical root，说明偏好数据没有稳定承载业务边界。后来 GRPO reward v2 才把边界显式写进去。\n\n### 面试防御\n\n被问“对齐是不是玄学”时，可以回答：不是玄学，关键是把偏好翻译成 measurable rubric，例如 exact match、unsupported detector claim、tool order、evidence coverage。\n\n### 追问点\n\n- 业务偏好如何转成 reward component？\n- 为什么 taxonomy 不稳会污染对齐训练？",
+    "tags": ["对齐", "业务指标", "taxonomy drift", "Reward"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-basic-007",
+    "module": "后训练基础",
+    "difficulty": 1,
+    "question": "Base model、Instruct model 和经过业务 SFT 的 adapter，在使用方式上有什么区别？",
+    "answer": "### 核心结论\n\nBase model 更像通用语言建模底座，Instruct model 已经学会按指令对话，业务 SFT adapter 则进一步把特定任务协议和输出格式固化进去。\n\n### 拆解\n\n1. Base model 通常不适合直接接产品对话，因为它没有稳定遵循用户指令和安全边界的能力。\n2. Instruct model 适合作为多数应用 baseline，可以先通过 prompt、RAG 和工具验证系统链路。\n3. 业务 SFT adapter 适合目标任务稳定后使用，优势是格式、步骤和领域行为更一致。\n4. adapter 不是万能补丁，部署时仍要保留原始模型版本、prompt 模板和评测集记录。\n\n### 结合你的项目\n\n你用 Qwen2.5-14B-Instruct 做基座，再训 LoRA adapter，是合理路线：不从 base 开始补对话能力，而是在已有 instruct 能力上学习 AirportAlertGym 的 tool-use 调查轨迹。\n\n### 面试防御\n\n面试中不要说“我训了一个新模型”。更准确是“我在 Qwen2.5-14B-Instruct 上训练了 QLoRA adapter，并用同一套 runtime harness 验证策略行为”。\n\n### 追问点\n\n- 为什么不是从 base model 开始训？\n- adapter 部署时需要保存哪些配套版本？",
+    "tags": ["Base Model", "Instruct", "Adapter", "Qwen2.5-14B"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-basic-008",
+    "module": "后训练基础",
+    "difficulty": 3,
+    "question": "为什么后训练可能让模型“看起来更会答”，但线上风险反而上升？",
+    "answer": "### 核心结论\n\n后训练会放大训练数据和奖励函数里的偏差。如果数据覆盖不足、标签边界错误或 reward 可被投机，模型可能更稳定地产生错误行为，所以线上风险不一定下降。\n\n### 拆解\n\n1. SFT 会模仿 teacher，如果 teacher taxonomy 有噪声，模型会把噪声学得更稳定。\n2. DPO 会强化 chosen/rejected 的相对偏好，pair 构造偏了就会产生方向性漂移。\n3. RL 容易 reward hacking，模型可能学会拿高分格式而不真正完成任务。\n4. 评测只覆盖 easy case 时，模型在边界样本、OOD 数据和工具异常上可能更糟。\n\n### 结合你的项目\n\n你有很好的案例：旧 SFT 对修复后 taxonomy 的 root/exact 掉到 0.6786，说明模型不是“变笨”，而是学稳了旧标签体系。DPO exact 0.3514 也说明偏好数据会把模型带偏。\n\n### 面试防御\n\n高阶答法是承认训练收益和训练风险同时存在。你可以强调自己不是只报最好分数，而是保留 DPO 失败复盘，用 failure mode 反推 reward 设计。\n\n### 追问点\n\n- 如何发现模型学到了错误捷径？\n- 为什么要保留失败实验而不是删掉？",
+    "tags": ["风险", "Reward Hacking", "DPO", "taxonomy drift"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-basic-009",
+    "module": "后训练基础",
+    "difficulty": 3,
+    "question": "如何把“我训练的是告警调查 Agent，不是 CV 检测器”讲清楚？",
+    "answer": "### 核心结论\n\n要从输入、动作空间、监督信号和评测指标四个维度切开。CV 检测器处理图像框和视觉分类，告警调查 Agent 处理结构化事件、日志、工具调用和归因报告。\n\n### 拆解\n\n1. CV detector 的输入是图像或视频帧，输出通常是框、类别、置信度和跟踪结果。\n2. 调查 Agent 的输入是 RULE_Enter 事件、Brake 事件、runtime log、lifecycle 和 media manifest。\n3. Agent 学的是查询哪些证据、如何整合工具返回、何时保守归因，而不是识别刹车视觉状态。\n4. 评测指标也不同：不是 mAP，而是 root/exact match、tool usage、unsupported detector claim 等。\n\n### 结合你的项目\n\n你的项目叙事必须坚持：CV 是上游数据底座，后训练对象是 runtime-log grounded 的 tool-use policy。Evidence Pack 把事件和日志组织好，模型只在可验证证据上做归因。\n\n### 面试防御\n\n被追问时可以直接说：如果要提升视觉刹车检测，需要训练/调参 CV 模型；我这个项目解决的是 strict matching 误判后，调查 Agent 如何给出可追溯解释。\n\n### 追问点\n\n- 这个项目和传统 CV 误报治理有什么关系？\n- 为什么 root cause consistency 比 mAP 更相关？",
+    "tags": ["项目边界", "CV", "Agentic RL", "Evidence Pack"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-basic-010",
+    "module": "后训练基础",
+    "difficulty": 3,
+    "question": "后训练项目从研究 demo 走向可交付工程，最关键的产物有哪些？",
+    "answer": "### 核心结论\n\n可交付的后训练项目不能只有 adapter 权重，还要有数据生成脚本、版本化数据集、训练配置、评测 harness、失败分析、回滚方案和面试/业务可解释材料。\n\n### 拆解\n\n1. 数据产物包括原始样本、清洗脚本、Evidence Pack、train/eval split、manual override 和版本 profile。\n2. 训练产物包括 base model、adapter、LoRA 配置、checkpoint、训练日志和可复现实验命令。\n3. 评测产物包括 rollout、leaderboard、disagreement table、failure slice 和 release gate。\n4. 交付材料包括 one-pager、决策日志、失败复盘、边界说明和下一步 OOD 计划。\n\n### 结合你的项目\n\n你现在已经有很好的工程资产：AirportAlertGym 的 scripts、rl_mastery 文档、Qwen2.5-14B SFT v2、DPO 失败报告、GRPO reward v2、held-out 指标和 productionization gap analysis。\n\n### 面试防御\n\n面试时不要只报 0.964 exact。更成熟的讲法是：我能从数据、训练、评测、失败复盘和上线差距五个维度完整交付一个后训练闭环。\n\n### 追问点\n\n- adapter 之外还需要交付什么？\n- 为什么 productionization gap analysis 很重要？",
+    "tags": ["交付", "复现", "评测闭环", "GRPO"],
+    "source": "个人定制"
+  }
+]

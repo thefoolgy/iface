@@ -1,0 +1,8 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/mammoth.browser-DFr_xs0e.js","assets/index-NLV9CPY_.js","assets/index-CdKVsVf_.css"])))=>i.map(i=>d[i]);
+import{_ as p}from"./index-NLV9CPY_.js";const i=3e4,w=i+2e3;function f(t){return t.replace(/\r/g,`
+`).replace(/[ \t]+\n/g,`
+`).replace(/\n{3,}/g,`
+
+`).replace(/[ \t]{2,}/g," ").trim()}function l(t){return t.length<=i?{text:t}:{text:t.slice(0,i).trim(),warning:`简历文本较长，已截取前 ${i.toLocaleString()} 字用于模拟面试`}}async function d(t){const n=await p(()=>import("./pdf-B75MOh95.js"),[]);n.GlobalWorkerOptions.workerSrc=new URL("/iface/assets/pdf.worker-B1D2UnXD.mjs",import.meta.url).toString();const r=new Uint8Array(await t.arrayBuffer()),e=await n.getDocument({data:r}).promise,a=[];let o=0;for(let s=1;s<=e.numPages;s++){const c=(await(await e.getPage(s)).getTextContent()).items.map(u=>{const m=u;return typeof m.str=="string"?m.str:""}).filter(Boolean).join(" ");if(c.trim()&&(a.push(c),o+=c.length),o>=w)break}return a.join(`
+
+`)}async function g(t){return(await(await p(()=>import("./mammoth.browser-DFr_xs0e.js").then(e=>e.m),__vite__mapDeps([0,1,2]))).extractRawText({arrayBuffer:await t.arrayBuffer()})).value}async function h(t){const n=t.name,r=n.split(".").pop()?.toLowerCase()??"";if(r==="doc")throw new Error("暂不支持旧版 .doc 文件，请先转为 .docx、.pdf、.txt 或 .md");let e="";if(r==="pdf")e=await d(t);else if(r==="docx")e=await g(t);else if(r==="txt"||r==="md"||t.type.startsWith("text/"))e=await t.text();else throw new Error("仅支持 PDF、DOCX、TXT 和 Markdown 简历");const a=f(e);if(!a)throw new Error("没有从文件中解析到可用文本，可以改用粘贴简历文本");const o=l(a);return{fileName:n,text:o.text,warning:o.warning}}export{h as p};
