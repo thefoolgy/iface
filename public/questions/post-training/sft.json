@@ -1,0 +1,92 @@
+[
+  {
+    "id": "post-sft-001",
+    "module": "SFT与QLoRA",
+    "difficulty": 1,
+    "question": "SFT 的训练目标是什么？它为什么适合先建立 Agent policy baseline？",
+    "answer": "### 核心结论\n\nSFT 的目标是最大化高质量示范答案或轨迹的似然，让模型在相似输入下复现 teacher 行为。对 Agent policy 来说，SFT 是建立稳定工具顺序、输出格式和保守边界的第一步。\n\n### 拆解\n\n1. SFT 不需要在线探索，工程复杂度低，适合先验证数据和训练管线。\n2. 高质量 teacher trace 能教会模型按固定协议调用工具，而不是自由发挥。\n3. SFT baseline 稳定后，后续 DPO/GRPO 才有可比较对象。\n4. SFT 的风险是模仿 teacher 噪声，所以 teacher taxonomy 必须先尽量修干净。\n\n### 结合你的项目\n\n你的 Qwen2.5-14B SFT v2 在 held-out 111 episodes 上 exact 0.955，unsupported detector claim 为 0，说明它很好地学到了保守调查协议。\n\n### 面试防御\n\n回答时要避免说 SFT 让模型“理解业务”。更准确是：SFT 让模型稳定复现由规则和人工复核定义过的调查行为。\n\n### 追问点\n\n- SFT 为什么不能替代 reward optimization？\n- Teacher 错误会如何影响 SFT？",
+    "tags": ["SFT", "Agent Policy", "Baseline", "Qwen2.5-14B"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-sft-002",
+    "module": "SFT与QLoRA",
+    "difficulty": 1,
+    "question": "LoRA 和 QLoRA 的核心思想是什么？为什么 14B 模型可以在单卡上训练 adapter？",
+    "answer": "### 核心结论\n\nLoRA 冻结原模型权重，只训练插入到关键线性层上的低秩矩阵；QLoRA 进一步把底座权重量化到 4bit，并在低精度底座上训练 LoRA adapter，从而显著降低显存需求。\n\n### 拆解\n\n1. LoRA 假设任务适配所需的权重更新可以用低秩矩阵近似，不必全量更新所有参数。\n2. QLoRA 通常用 4bit quantization 保存底座权重，计算时配合合适 dtype 与量化配置。\n3. 训练参数只占原模型很小一部分，因此 checkpoint 体积和显存压力都下降。\n4. 代价是 adapter 依赖原 base model，部署时必须确保 base、tokenizer、prompt template 对齐。\n\n### 结合你的项目\n\n你的 Qwen2.5-14B 4bit QLoRA 在 A800 80GB 上训练 adapter，实际产物约数百 MB，而不是重新训练 14B 全量权重。这是面试里必须讲清楚的工程节省点。\n\n### 面试防御\n\n被问“你训练了 14B 吗”时，答“我训练的是 14B base 上的 QLoRA adapter”，这比笼统说微调更准确。\n\n### 追问点\n\n- LoRA rank 影响什么？\n- QLoRA 部署时为什么还需要 base model？",
+    "tags": ["LoRA", "QLoRA", "4bit", "Adapter"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-sft-003",
+    "module": "SFT与QLoRA",
+    "difficulty": 2,
+    "question": "SFT 训练配置里 batch size、gradient accumulation、max sequence length 如何影响结果？",
+    "answer": "### 核心结论\n\n这些配置共同决定显存占用、吞吐、梯度稳定性和上下文覆盖。后训练不是只改学习率，序列长度和有效 batch 尤其会影响工具轨迹是否完整进入训练。\n\n### 拆解\n\n1. max sequence length 太短会截断工具观察或最终分类理由，导致模型学到不完整协议。\n2. per-device batch size 受显存限制，QLoRA 常用小 batch 配合 gradient accumulation 达到有效 batch。\n3. effective batch size 影响梯度噪声，过小不稳定，过大可能削弱小数据集上的细节适配。\n4. 训练步数和 epoch 要结合样本量，过多会记忆 teacher 噪声，过少则格式不稳。\n\n### 结合你的项目\n\n你的 full SFT 使用 665 train / 280 eval step-level samples、3 epochs、effective batch size 8、bf16、LoRA r=16，这些数字要能解释为显存、稳定性和小数据适配之间的折中。\n\n### 面试防御\n\n面试时不要陷入“参数背诵”。最好说：我先 dry-run 验证数据，再 50/20 smoke 验证显存和 loss，再跑 full SFT，最后接回 harness 看业务指标。\n\n### 追问点\n\n- 为什么 token-level loss 不能证明业务成功？\n- max_seq_len 截断会造成什么隐性问题？",
+    "tags": ["训练配置", "Gradient Accumulation", "序列长度", "bf16"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-sft-004",
+    "module": "SFT与QLoRA",
+    "difficulty": 2,
+    "question": "为什么 eval loss 很低，仍然必须接回 runtime harness 做 rollout？",
+    "answer": "### 核心结论\n\nEval loss 衡量模型在 teacher tokens 上的似然，不等价于真实任务完成率。Agent 任务需要验证工具顺序、JSON 格式、证据使用、root cause 和风险边界。\n\n### 拆解\n\n1. 模型可能在 token 层学会常见格式，但 rollout 时工具参数仍然错误。\n2. 低 loss 可能来自样本模板重复，不代表边界 case 判断正确。\n3. Agent 的错误会在多步调用中累积，单步 teacher-forcing loss 看不到这种累积。\n4. 业务指标必须在同一 harness 里和 rule、strict、DeepSeek、旧 adapter 对比。\n\n### 结合你的项目\n\n你的训练日志里 eval_loss 约 0.15、token accuracy 约 0.969，只说明模型拟合了 teacher trace；真正有说服力的是 `19_eval_runtime_sft_policy.py` 中 JSON/tool/lifecycle/media rate 和 exact/root 指标。\n\n### 面试防御\n\n面试时可以主动说：我从不把 eval loss 当上线指标，它只是训练健康度信号；上线判断看 rollout metrics 和 failure slice。\n\n### 追问点\n\n- Teacher forcing 和 free rollout 有什么区别？\n- Agent 多步错误为什么会累积？",
+    "tags": ["Eval Loss", "Rollout", "Harness", "业务指标"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-sft-005",
+    "module": "SFT与QLoRA",
+    "difficulty": 2,
+    "question": "Adapter 训练完成后，部署和版本管理要注意什么？",
+    "answer": "### 核心结论\n\nAdapter 不是独立模型，必须和 base model、tokenizer、prompt template、工具 schema、数据版本和评测结果一起管理。任何一项漂移都可能导致行为变化。\n\n### 拆解\n\n1. 保存 adapter 权重、LoRA config、base model 名称或本地路径、tokenizer 版本。\n2. 记录 prompt/chat template，因为训练时的 message 格式和推理时必须一致。\n3. 记录数据集版本和 split，方便解释某个 adapter 学到的标签体系。\n4. 部署前跑 smoke、held-out eval 和关键 failure slice，保留回滚到旧 adapter 的路径。\n\n### 结合你的项目\n\n你的 fixed-teacher adapter 和旧 adapter 在新 taxonomy 下表现差异很大，说明 adapter 必须绑定 teacher 版本。只说“最新 adapter”是不够的。\n\n### 面试防御\n\n回答时可以用一句话：模型版本 = base + adapter + tokenizer + prompt + tool schema + data version + eval report，缺一个都不能完整复现。\n\n### 追问点\n\n- 为什么 prompt template 也是模型版本的一部分？\n- 如何回滚一个坏 adapter？",
+    "tags": ["Adapter", "版本管理", "Prompt Template", "复现"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-sft-006",
+    "module": "SFT与QLoRA",
+    "difficulty": 1,
+    "question": "为什么要先做 50/20 smoke，再做 full SFT？",
+    "answer": "### 核心结论\n\nSmoke run 用小样本快速验证数据读取、tokenization、显存、训练循环、保存 adapter 和 eval 流程是否通顺。它降低 full run 失败的成本。\n\n### 拆解\n\n1. 后训练链路常见问题包括字段缺失、chat template 错误、序列过长、CUDA OOM 和保存路径错误。\n2. 小样本 smoke 能在几十秒或几分钟内暴露工程问题。\n3. Smoke 的指标不能当最终效果，只能证明管线健康。\n4. Full SFT 前应确认 GPU、依赖版本、磁盘空间和日志记录都正常。\n\n### 结合你的项目\n\n你在 AutoDL A800 上先跑 Qwen2.5-14B 50 train / 20 eval smoke，确认无 OOM 和 adapter 可保存，再跑 665/280 full SFT。这是可靠工程流程。\n\n### 面试防御\n\n被问为什么不直接 full run，可以说：后训练成本不只算钱，也算排障时间；smoke 是避免把简单工程错误放大到半小时或几小时训练的门禁。\n\n### 追问点\n\n- Smoke run 应检查哪些输出？\n- Smoke 指标为什么不能写进简历当最终指标？",
+    "tags": ["Smoke Test", "训练流程", "AutoDL", "A800"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-sft-007",
+    "module": "SFT与QLoRA",
+    "difficulty": 3,
+    "question": "如何判断 SFT 是泛化了调查策略，而不是记住了训练样本？",
+    "answer": "### 核心结论\n\n要通过 episode-level held-out、固定 split、OOD 数据、failure slice 和输入扰动来判断。只看训练 loss 或训练集表现无法区分泛化和记忆。\n\n### 拆解\n\n1. 训练和评测必须按 episode 隔离，不能把同一事件的不同 step 拆开。\n2. Held-out 指标要看 root/exact、tool usage、unsupported claim，而不是只看格式。\n3. 可以构造时间窗口不同、相机不同或边界分布不同的 OOD set。\n4. 对 prompt 顺序、无关字段和轻微日志噪声做扰动，观察策略是否仍稳定。\n\n### 结合你的项目\n\n你的 Stage 2 held-out 573 episodes 和后续 111 held-out 是比训练 loss 更有力的证据。尤其 strict-only exact 为 0，而 SFT v2 exact 0.955，说明模型学到的不只是固定答案模板。\n\n### 面试防御\n\n但也要承认样本量有限。GRPO 提升只有约 1-2 条 episode，不能夸成大幅泛化，只能说 targeted failure-slice repair。\n\n### 追问点\n\n- 什么样的 OOD eval 最适合你的项目？\n- 为什么 exact 提升要结合样本量解释？",
+    "tags": ["泛化", "Held-out", "OOD", "失败切片"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-sft-008",
+    "module": "SFT与QLoRA",
+    "difficulty": 3,
+    "question": "为什么旧 taxonomy 修复后，旧 SFT adapter 的表现会明显下降？",
+    "answer": "### 核心结论\n\nSFT 学的是 teacher 分布。当 teacher taxonomy 被修正后，旧 adapter 仍然倾向输出旧标签边界，因此在新 reference 下表现下降。这不是模型随机坏掉，而是监督目标发生了变化。\n\n### 拆解\n\n1. 旧 adapter 在训练时看到的是旧 root cause 和旧边界规则。\n2. 修复 teacher 后，某些 stale、seen_reset、recreated lifecycle 被重新归类。\n3. 同一输入在新旧 taxonomy 下 gold label 变化，旧模型自然会和新 reference 冲突。\n4. 因此 taxonomy 修复后需要重训 fixed-teacher adapter，并保留新旧对比。\n\n### 结合你的项目\n\n你的旧 Qwen2.5-14B SFT 对新 taxonomy root/exact 掉到 0.6786，fixed-teacher SFT 又回到 0.9821 teacher exact。这是讲清 SFT 依赖标签体系的活例子。\n\n### 面试防御\n\n面试时可以说：这次下降反而证明我们发现并修复了 teacher 口径，而不是把问题藏在模型分数里。\n\n### 追问点\n\n- 标签体系变更如何影响模型版本？\n- 为什么这类下降不应简单归因于过拟合？",
+    "tags": ["Taxonomy", "SFT", "Teacher Fix", "版本漂移"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-sft-009",
+    "module": "SFT与QLoRA",
+    "difficulty": 2,
+    "question": "Qwen2.5-3B、7B、14B 这类模型尺寸选择应该怎么讲？",
+    "answer": "### 核心结论\n\n模型尺寸选择是成本、延迟、能力和可训练资源之间的权衡。小模型适合快速验证链路，大模型适合承载更复杂的边界判断，但必须用同一评测口径比较。\n\n### 拆解\n\n1. 3B 适合本地快速 smoke、教学版最小闭环和低成本实验。\n2. 7B 可用于本地 planner 或轻量策略验证，延迟和资源压力相对可控。\n3. 14B 在复杂归因、格式稳定和多证据综合上通常更强，但训练和推理成本更高。\n4. 不能只凭模型大小决定，必须看 root/exact、延迟、成本和 failure slice。\n\n### 结合你的项目\n\n你的路线是先用 Qwen2.5-3B 打通 sft_minimum，再在 A800 上用 Qwen2.5-14B 做主线 SFT。这体现了先验证管线、再扩大能力的工程节奏。\n\n### 面试防御\n\n被问为什么不用更大模型时，回答不要停在“没资源”。可以说：当前业务指标已达到可分析瓶颈，下一步更需要 OOD eval 和边界样本，而不是盲目增大模型。\n\n### 追问点\n\n- 什么时候小模型比大模型更合适？\n- 模型变大但延迟升高如何取舍？",
+    "tags": ["模型选择", "Qwen2.5-14B", "成本", "延迟"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-sft-010",
+    "module": "SFT与QLoRA",
+    "difficulty": 3,
+    "question": "SFT 后如果模型格式稳定但业务错判，排查顺序应该是什么？",
+    "answer": "### 核心结论\n\n应先区分是数据标签、证据输入、工具模拟、prompt 模板还是模型策略问题。格式稳定只能说明模型会按样子输出，不代表证据判断正确。\n\n### 拆解\n\n1. 先看 Evidence Pack 是否包含足够证据，避免模型在缺证据条件下被要求强判。\n2. 再看 teacher label 和 taxonomy 是否合理，必要时走人工复核。\n3. 检查 rollout 中工具调用参数、观察结果和训练时 schema 是否一致。\n4. 最后比较 SFT、rule teacher、strict baseline 和其他模型，定位是系统性偏差还是单样本异常。\n\n### 结合你的项目\n\n你的 zGqT hard case 就是典型：视觉遮挡/正面视角需要 media/human review，不能让 runtime-log-only SFT 强行解决。排查后应进入视觉证据或人工兜底，而不是继续调学习率。\n\n### 面试防御\n\n这道题体现工程成熟度：不要一看到业务错判就重训，先查证据和标签，再查模型。\n\n### 追问点\n\n- 格式稳定为什么可能掩盖业务错误？\n- 何时应该停止训练转向数据复核？",
+    "tags": ["排障", "SFT", "业务错判", "人工兜底"],
+    "source": "个人定制"
+  }
+]

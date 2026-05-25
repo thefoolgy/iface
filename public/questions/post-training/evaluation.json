@@ -1,0 +1,92 @@
+[
+  {
+    "id": "post-eval-001",
+    "module": "后训练评测与面试防御",
+    "difficulty": 1,
+    "question": "后训练项目为什么必须有 Golden Set？它和训练集有什么区别？",
+    "answer": "### 核心结论\n\nGolden Set 是用于稳定评测和回归对比的高质量样本集合，不参与训练。它的作用是让每次 prompt、数据、adapter 或 reward 改动都能在同一口径下比较。\n\n### 拆解\n\n1. 训练集用于更新模型，Golden Set 用于判断模型是否真的变好。\n2. Golden Set 要覆盖高频任务、边界 case、失败模式和高风险场景。\n3. 样本需要有明确 gold label、证据来源、评价指标和版本记录。\n4. 如果评测集被反复用于调参，最终也会被过拟合，需要保留 OOD 或 hidden set。\n\n### 结合你的项目\n\n你的 KnowBridge 有 Golden Set、Recall@5、Citation Coverage；AirportAlertGym 有 fixed held-out episode 和 rollout harness。两者共同说明你理解评测先于训练。\n\n### 面试防御\n\n面试时可说：没有 Golden Set 的后训练无法证明进步，只能证明训练跑完了。\n\n### 追问点\n\n- Golden Set 如何采样？\n- 评测集被过拟合后怎么办？",
+    "tags": ["Golden Set", "评测集", "回归", "训练集"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-eval-002",
+    "module": "后训练评测与面试防御",
+    "difficulty": 1,
+    "question": "root match、exact match、verdict match 分别衡量什么？",
+    "answer": "### 核心结论\n\nRoot match 衡量根因大类是否正确，exact match 衡量完整 canonical label 是否一致，verdict match 衡量最终判定方向是否一致。它们从粗到细反映模型归因质量。\n\n### 拆解\n\n1. Root match 适合看模型是否抓住主要失败类型，例如 association mismatch 还是 track lost。\n2. Exact match 更严格，要求细粒度标签完全一致，能暴露 taxonomy 细节漂移。\n3. Verdict match 关注 failure、correct、unknown 等最终决策方向。\n4. 三者一起看，才能区分“大方向对但细节错”和“最终处置方向错”。\n\n### 结合你的项目\n\n你的报告里 SFT/GRPO 同时看 root、exact 和 verdict，能解释为什么某些提升只是边界细节修复，而不是整体能力大跃迁。\n\n### 面试防御\n\n被问指标时不要只报 exact。先解释指标层级，再报当前值，这样面试官更容易相信你知道指标含义。\n\n### 追问点\n\n- 为什么 exact 比 root 更严格？\n- Verdict 对业务处置有什么意义？",
+    "tags": ["Root Match", "Exact Match", "Verdict", "指标"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-eval-003",
+    "module": "后训练评测与面试防御",
+    "difficulty": 2,
+    "question": "unsupported detector claim 为什么是高优先级风险指标？",
+    "answer": "### 核心结论\n\nUnsupported detector claim 指模型在证据不足时声称检测器失败或做出无依据归因。它比普通错答更危险，因为会误导排障方向并损害系统可信度。\n\n### 拆解\n\n1. 告警调查场景中，错误指责 detector 会让团队去查错模块，浪费排障时间。\n2. 证据不足时应该输出 unknown/inconclusive，而不是自信编造原因。\n3. 该指标能约束模型不要把参数记忆或类别先验当作证据。\n4. 它适合作为 release gate：即使 exact 不错，高风险 unsupported claim 也应阻断上线。\n\n### 结合你的项目\n\n你的 SFT v2 和 GRPO 报告里 unsupported detector claim 为 0，这是比单纯 exact 更能体现保守性的指标。\n\n### 面试防御\n\n面试时可说：在强监管/运维场景里，模型少答一点可以接受，错误归因并自信输出不可接受。\n\n### 追问点\n\n- unsupported claim 和 hallucination 有什么关系？\n- 如何自动检测 unsupported claim？",
+    "tags": ["unsupported detector claim", "幻觉", "风险指标", "Release Gate"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-eval-004",
+    "module": "后训练评测与面试防御",
+    "difficulty": 2,
+    "question": "Langfuse trace 在后训练项目里能解决什么问题？",
+    "answer": "### 核心结论\n\nLangfuse trace 能记录每次 Agent 执行的 prompt、工具调用、token、延迟、模型输出和错误类型，让训练前后的行为变化可回放、可比较、可归因。\n\n### 拆解\n\n1. 调 prompt 或 adapter 后，如果没有 trace，很难知道变化来自哪个节点。\n2. Trace 可以帮助定位检索 miss、工具异常、模型格式错或 Critic 判断错。\n3. Token 和 latency 记录能支撑成本治理，而不是只看准确率。\n4. 线上还可以按模型版本、prompt 版本和数据版本做 A/B 对比。\n\n### 结合你的项目\n\n你的 KnowBridge 和 Agent 基座里把 Langfuse 用作观测与回归工具，这和 AirportAlertGym 的 rollout/profile 其实是一类思想：把黑盒输出拆成可诊断链路。\n\n### 面试防御\n\n面试时不要把 Langfuse 说成 dashboard。要说它是失败复盘、版本对比和成本治理的证据来源。\n\n### 追问点\n\n- Trace 里最重要的字段有哪些？\n- 如何用 trace 定位一次错误归因？",
+    "tags": ["Langfuse", "Trace", "观测", "成本治理"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-eval-005",
+    "module": "后训练评测与面试防御",
+    "difficulty": 2,
+    "question": "Recall@5 和 Citation Coverage 分别适合评估什么？为什么不能混用？",
+    "answer": "### 核心结论\n\nRecall@5 衡量检索阶段是否把 gold evidence 召回到前 5 个结果，Citation Coverage 衡量生成结果中有多少结论绑定了引用。前者是检索指标，后者是生成/报告指标。\n\n### 拆解\n\n1. Recall@5 = retrieved 与 gold sources 的覆盖程度，核心问题是有没有漏证据。\n2. Citation Coverage = 输出中带引用句子占比，核心问题是回答是否可追溯。\n3. 召回正确不代表生成引用正确，引用覆盖高也不代表引用支持结论。\n4. 生产评测还需要 citation correctness 或 evidence support 来防止假引用。\n\n### 结合你的项目\n\n你的简历材料里已经提醒不要把 Recall 和 Precision 混淆。项目二 Recall@5 0.85、Citation Coverage 0.85 是两个不同维度，讲清楚会很加分。\n\n### 面试防御\n\n被问 91% 引用准确率时，不要硬编。稳妥说法是引用覆盖率和准确率要分开，当前可确认的是 Coverage 指标。\n\n### 追问点\n\n- Precision@K 和 Recall@K 的区别是什么？\n- 有引用为什么仍可能是幻觉？",
+    "tags": ["Recall@5", "Citation Coverage", "RAG评测", "引用"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-eval-006",
+    "module": "后训练评测与面试防御",
+    "difficulty": 3,
+    "question": "如何设计 OOD eval 来验证 AirportAlertGym 不是只记住当前测试环境？",
+    "answer": "### 核心结论\n\nOOD eval 应从时间、相机、机位、故障类型、日志分布和人工边界样本几个方向改变分布，检验模型在未见过条件下是否仍能按证据调查。\n\n### 拆解\n\n1. 时间 OOD：使用训练窗口之后的新日期，避免事件记忆。\n2. 空间 OOD：换相机、机位或机场区域，检验 track/lifecycle 规则泛化。\n3. 类型 OOD：加入遮挡、front-view、backend missed、association mismatch 等边界。\n4. 系统 OOD：模拟工具空结果、日志缺失、media 缺失和 schema 变更。\n\n### 结合你的项目\n\nAGENTS.md 已经给出下一步方向：只有新增 OOD failure slice 或 30-50 条人工复核边界样本时才继续训练。这是非常正确的 OOD 优先级。\n\n### 面试防御\n\n面试时可说：我当前不会继续盲训，因为主要不确定性来自分布外边界，而不是当前 held-out 上多刷 1 个点。\n\n### 追问点\n\n- OOD eval 和 held-out eval 有什么区别？\n- 工具缺失场景如何评测？",
+    "tags": ["OOD", "泛化", "AirportAlertGym", "边界样本"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-eval-007",
+    "module": "后训练评测与面试防御",
+    "difficulty": 2,
+    "question": "面试中如何解释你后端能力弱，但仍能做 Agent/RAG/后训练项目？",
+    "answer": "### 核心结论\n\n要承认后端框架不是强项，同时把项目边界定位为算法/LLM 应用工程：数据管线、检索、Agent 编排、评测和后训练。生产级后端能力是后续补强，不要假装很熟。\n\n### 拆解\n\n1. 主动说 MVP 技术栈极简：Python、LangGraph、Chroma/BM25、FastAPI 少量端点。\n2. 强调你强在把业务问题转成可评测 Agent 链路，而不是微服务/K8s/高并发平台。\n3. 对生产化问题给规划：鉴权、权限、队列、缓存、监控、灰度和回滚。\n4. 不要声称负责完整公司平台后端，也不要堆 Elasticsearch、K8s 等会被深挖的词。\n\n### 结合你的项目\n\n这完全符合 raw/AGENTS.md 的策略：项目技术栈必须极简，叙事对齐 Agent 平台方向，但守住“轻量 MVP 与评测闭环”的边界。\n\n### 面试防御\n\n面试话术可以是：我不是后端平台型选手，但能把 LLM 应用从业务定义、数据、Agent、评测到后训练闭环做出来，生产后端会和平台团队协作补齐。\n\n### 追问点\n\n- 被问高并发怎么答？\n- FastAPI 在你的项目中承担什么边界？",
+    "tags": ["面试防御", "后端能力", "MVP", "生产化"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-eval-008",
+    "module": "后训练评测与面试防御",
+    "difficulty": 3,
+    "question": "如何用 90 秒讲清楚你的 LLM 后训练项目？",
+    "answer": "### 核心结论\n\n90 秒结构应是：业务问题、为什么普通规则/Prompt 不够、数据怎么构造、训练怎么做、评测结果、失败复盘和边界。不要一上来讲算法名。\n\n### 拆解\n\n1. 业务问题：strict matching 容易把告警归因错，需要一个查证据的调查 Agent。\n2. 数据闭环：573 episodes、runtime log、lifecycle、Evidence Pack、teacher trace。\n3. 训练路线：Qwen2.5-14B QLoRA SFT 建 baseline，DPO 暴露 drift，GRPO reward 修边界。\n4. 结果：SFT v2 exact 0.955，GRPO v2 0.964，但提升只有 1-2 条 episode，不夸大。\n5. 边界：当前冻结 checkpoint，下一步做 OOD eval 和人工边界样本。\n\n### 结合你的项目\n\n你的项目最强点是完整闭环和诚实复盘。90 秒内一定要出现“不是训练 CV detector，而是训练 runtime-log grounded investigation policy”。\n\n### 面试防御\n\n最后一句可以说：这个项目让我真正理解后训练不是调 API，而是数据、评测、失败模式和业务 reward 的闭环工程。\n\n### 追问点\n\n- 如果只给 30 秒怎么讲？\n- 面试官追问 DPO 失败时如何接？",
+    "tags": ["90秒项目讲法", "面试", "Qwen2.5-14B", "GRPO"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-eval-009",
+    "module": "后训练评测与面试防御",
+    "difficulty": 2,
+    "question": "如何回答“这些项目是不是你业余做的，不是公司真实业务？”",
+    "answer": "### 核心结论\n\n回答要守住边界：公司确实有机场业务、Agent 平台和知识库方向；你的项目是参考公司业务与平台方向做的轻量 MVP/验证闭环，不夸成完整生产平台。\n\n### 拆解\n\n1. 先承认真实岗位主要在飞行区 CV 后处理和结构化事件建模。\n2. 说明公司其他业务线有 Agent 平台、知识库、Langfuse、MCP/Skill 等方向。\n3. 你的叙事是把自己参与的业务数据与公司 Agent 方向对齐，做了可运行的 MVP 和评测。\n4. 不要说自己负责完整 MaaS、MCP/A2A 平台或全公司知识库生产系统。\n\n### 结合你的项目\n\nraw/AGENTS.md 已明确：不是造假，而是在一个正在做 Agent 平台的公司里，把自己的叙事从后处理工程师升级到 Agent 应用工程。边界说清楚就站得住。\n\n### 面试防御\n\n标准句式：我的直接业务是飞行区感知后处理，但我基于公司 Agent 平台方向，把告警证据、知识库和后训练做成了轻量可验证闭环。\n\n### 追问点\n\n- 哪些说法不能讲？\n- 如何把 CV 背景转成 Agent 上游数据优势？",
+    "tags": ["简历防御", "公司业务", "边界", "Agent平台"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-eval-010",
+    "module": "后训练评测与面试防御",
+    "difficulty": 3,
+    "question": "后训练项目上线前的 release gate 应该包含哪些检查？",
+    "answer": "### 核心结论\n\nRelease gate 应覆盖数据版本、模型版本、任务指标、风险指标、成本延迟、回滚和人工兜底。后训练模型不能只凭单个 exact 分数上线。\n\n### 拆解\n\n1. 数据门禁：schema 校验、episode 泄漏检查、manual override 审计和 OOD set 更新。\n2. 模型门禁：base/adapter/tokenizer/prompt/tool schema 版本一致。\n3. 指标门禁：root/exact/verdict、unsupported claim、tool usage、unknown 率和 failure slice。\n4. 系统门禁：延迟、token、工具错误率、权限、日志、Langfuse trace 和回滚开关。\n5. 业务门禁：高风险样本人工复核，输出报告必须可追溯到证据。\n\n### 结合你的项目\n\n你的项目当前更适合离线/灰度，因为 productionization gap analysis 还指出权限、线上监控、HITL 和 OOD eval 待补。这个边界要主动讲。\n\n### 面试防御\n\n面试中可以说：我不会把 0.964 exact 直接等同于上线，release gate 要把可靠性、成本和风险一起纳入。\n\n### 追问点\n\n- 为什么单一 exact 指标不能作为上线门禁？\n- 回滚开关应该怎么设计？",
+    "tags": ["Release Gate", "上线", "Langfuse", "人工复核"],
+    "source": "个人定制"
+  }
+]

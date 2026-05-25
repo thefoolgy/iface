@@ -1,0 +1,92 @@
+[
+  {
+    "id": "post-data-001",
+    "module": "数据构造与轨迹蒸馏",
+    "difficulty": 1,
+    "question": "后训练数据为什么比训练算法更容易决定最终效果？",
+    "answer": "### 核心结论\n\n后训练通常是在有限数据上塑造具体行为，因此数据定义、标签边界、覆盖面和噪声会直接决定模型学到什么。算法只是放大数据里的信号，也会放大错误。\n\n### 拆解\n\n1. SFT 数据告诉模型应该模仿什么步骤、格式和语气。\n2. 偏好数据告诉模型哪个结果更好，但如果 chosen/rejected 标准漂移，模型会学偏。\n3. RL reward 告诉模型优化什么指标，reward 漏掉的风险常被模型钻空子。\n4. 数据构造要先定义 taxonomy、schema、证据来源和人工复核规则。\n\n### 结合你的项目\n\n你的项目里最值钱的不是 4bit QLoRA 命令，而是把 573 条 Enter episode、563 条 Brake 事件和 58.8 万行 runtime log 清洗成可训练 Evidence Pack 与 tool-use trace。\n\n### 面试防御\n\n被问技术栈时先讲数据闭环：导出、清洗、解析 lifecycle、生成 trace、分层 split、人工复核、回流 teacher。这样比只讲 Trainer API 更像真正做过。\n\n### 追问点\n\n- 为什么不能直接拿线上日志喂给 SFT？\n- 数据质量如何影响 DPO/GRPO？",
+    "tags": ["数据质量", "SFT数据", "Evidence Pack", "runtime log"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-data-002",
+    "module": "数据构造与轨迹蒸馏",
+    "difficulty": 1,
+    "question": "什么是 tool-use trajectory？它和普通 instruction-answer 数据有什么区别？",
+    "answer": "### 核心结论\n\nTool-use trajectory 记录模型在完成任务时每一步工具调用、参数、观察结果和最终回答。普通 instruction-answer 只看输入输出，trajectory 则把中间决策过程也变成监督信号。\n\n### 拆解\n\n1. 普通 SFT 样本只告诉模型最终答案，无法教会模型什么时候查哪个工具。\n2. Trajectory 会包含 action、observation、state update 和 final response，更适合 Agent 后训练。\n3. 工具轨迹必须有稳定 schema，否则模型会学到不可解析的自然语言工具调用。\n4. 训练时可以选择 all-steps 或 final-only，分别强调过程模仿和最终决策。\n\n### 结合你的项目\n\nAirportAlertGym 的 teacher trace 固定为五步工具链，这让模型不只是回答 root cause，而是学习先查 Enter、再查 Brake、再查 lifecycle、再看 media manifest，最后分类。\n\n### 面试防御\n\n面试时可以说：instruction-answer 适合问答，trajectory 适合 Agent，因为 Agent 的质量很大一部分体现在中间步骤是否可执行、可验证、可恢复。\n\n### 追问点\n\n- all-steps SFT 和 final-only SFT 怎么取舍？\n- 工具轨迹 schema 为什么要稳定？",
+    "tags": ["Tool Use", "Trajectory", "Agent", "SFT"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-data-003",
+    "module": "数据构造与轨迹蒸馏",
+    "difficulty": 2,
+    "question": "Evidence Pack 应该包含哪些信息？为什么它是 Agent 后训练的核心数据结构？",
+    "answer": "### 核心结论\n\nEvidence Pack 是把一次任务所需的外部证据打包成可追溯、可回放、可评测的数据单元。它让模型训练和评测都基于同一份证据，而不是依赖临时数据库状态或人工记忆。\n\n### 拆解\n\n1. 基础字段应包括 episode id、事件时间、位置、event_type、track_id 和关联对象。\n2. 证据字段应包括原始 Enter/Brake 事件、runtime lifecycle、日志摘要、frame/video manifest 和人工复核标签。\n3. 每个证据要保留来源、时间窗口、解析脚本版本和置信边界，方便回滚和复查。\n4. 训练样本、rollout harness 和人工 review 都应引用同一个 pack，避免口径漂移。\n\n### 结合你的项目\n\n你的 Evidence Pack 把 RULE_Enter、RULE_Brake、BrakeDet lifecycle、media manifest 合在一起，支撑 SFT、DPO pair 构造、GRPO reward 和 held-out eval 同口径对比。\n\n### 面试防御\n\n可以强调：Evidence Pack 的价值是把一次告警调查变成可复现样本。没有它，root cause 分歧很难判断是模型错、数据错还是工具查询口径错。\n\n### 追问点\n\n- Evidence Pack 和普通日志切片有什么区别？\n- 如何避免 Evidence Pack 本身引入标签泄漏？",
+    "tags": ["Evidence Pack", "数据结构", "可追溯", "评测"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-data-004",
+    "module": "数据构造与轨迹蒸馏",
+    "difficulty": 2,
+    "question": "训练集和评测集切分时，为什么必须避免 episode 泄漏？",
+    "answer": "### 核心结论\n\nEpisode 泄漏会让评测结果虚高，因为模型可能在训练中见过同一事件、相同 track 或高度相似的日志片段。Agent 后训练评测的是泛化到新 episode 的调查策略，不是记忆旧样本。\n\n### 拆解\n\n1. 同一 episode 的多个 step-level sample 不能拆到 train 和 eval 两边，否则中间证据会泄漏。\n2. 按时间、相机、track_id 或 failure bucket 分层时，要确认业务上不会把同一事件拆散。\n3. 固定 eval split 有助于比较不同 adapter、reward 和 taxonomy 修复前后的真实变化。\n4. 如果重切 split 导致样本分布变化，指标变化就不能完全归因于模型改动。\n\n### 结合你的项目\n\n你的 `15_split_runtime_dataset.py` 按 failure bucket 分层，并支持 fixed eval rollouts，保证旧 SFT、新 taxonomy SFT、GRPO 在相同 held-out episode 上比较。\n\n### 面试防御\n\n被问为什么只有 111 条 held-out 时，要承认样本量有限，但强调 episode-level 隔离和固定 split 让对比口径干净，提升只有 1-2 条不能夸大。\n\n### 追问点\n\n- step-level sample 泄漏为什么隐蔽？\n- fixed eval split 有什么代价？",
+    "tags": ["Train Eval Split", "泄漏", "Episode", "held-out"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-data-005",
+    "module": "数据构造与轨迹蒸馏",
+    "difficulty": 2,
+    "question": "人工复核标签应该如何回流到 teacher，而不是直接硬改评测分数？",
+    "answer": "### 核心结论\n\n人工复核应该先明确它修的是证据、taxonomy 还是视觉不可判定样本，再通过可追踪 override 或 teacher rule 修复进入数据生成链路，而不是只在结果表里手动改分。\n\n### 拆解\n\n1. 如果人工复核发现 teacher taxonomy 错，应修 teacher 规则并重生成 trace。\n2. 如果样本需要视觉证据而 text-only harness 不足，应标记排除或单独进入 visual eval。\n3. Override 文件要保留 reviewer、原因、适用层级和是否可用于训练。\n4. 回流后必须重跑数据生成、split、SFT dataset 和 eval，确保链路一致。\n\n### 结合你的项目\n\n你在 Stage 2 Top20 人工复核里区分 text-teacher-safe override 和 visual-only 排除样本，这个边界很重要。它避免把看视频才能判断的 hard case 强塞给 runtime-log-only 模型。\n\n### 面试防御\n\n面试时可以说：人工复核不是为了把分数调高，而是为了修标签体系和评测边界。这个态度比只报最终 exact 更高级。\n\n### 追问点\n\n- 人工复核如何避免二次污染训练集？\n- visual-only 样本应如何处理？",
+    "tags": ["人工复核", "Teacher", "Override", "taxonomy"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-data-006",
+    "module": "数据构造与轨迹蒸馏",
+    "difficulty": 1,
+    "question": "Rejection Sampling 轨迹蒸馏的基本思路是什么？",
+    "answer": "### 核心结论\n\nRejection Sampling 轨迹蒸馏是先让 teacher 或候选模型生成多条候选轨迹，再用规则、评测器或人工标准筛掉低质量样本，把保留下来的高质量轨迹用于 SFT。\n\n### 拆解\n\n1. 它的目标不是让模型自由生成更多数据，而是用筛选机制提高训练样本平均质量。\n2. 筛选条件可以包括 JSON 可解析、工具顺序正确、引用存在、答案命中 gold 和风险声明合规。\n3. 保留样本要记录生成模型、prompt 版本、采样参数和筛选原因，便于复现。\n4. 如果筛选器过窄，会导致数据多样性不足；过宽会把噪声带入 SFT。\n\n### 结合你的项目\n\n你早期 sft_minimum 用 rejection sampling 50 条轨迹训练 Qwen2.5-3B，是一个很好的最小闭环：先证明数据格式和训练管线能跑，再上 AirportAlertGym 的大规模 runtime trace。\n\n### 面试防御\n\n回答时注意不要把 rejection sampling 说成 RL。它更像数据生成/清洗策略，后面才接 SFT。\n\n### 追问点\n\n- 筛选器如何避免只保留 easy case？\n- Rejection Sampling 和 DPO 数据有什么关系？",
+    "tags": ["Rejection Sampling", "轨迹蒸馏", "SFT", "数据筛选"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-data-007",
+    "module": "数据构造与轨迹蒸馏",
+    "difficulty": 2,
+    "question": "DPO chosen/rejected pair 应该从哪里来？如何避免构造出错误偏好？",
+    "answer": "### 核心结论\n\nDPO pair 最好来自真实 disagreement、人工复核或明确评测失败，而不是随意把长答案当 chosen、短答案当 rejected。pair 必须对应稳定 taxonomy 和业务偏好。\n\n### 拆解\n\n1. 高价值 pair 来自 baseline 与 teacher 分歧、人工 review 修正、线上投诉和 boundary slice。\n2. chosen/rejected 差异应该集中在目标行为上，避免同时混入格式、事实、语气多种变量。\n3. 每个 pair 要保留偏好原因，例如 evidence unsupported、root cause wrong、tool skipped 或 overconfident。\n4. 如果 pair 覆盖面偏向某个 root，DPO 可能把模型推向类别先验而不是学会判断。\n\n### 结合你的项目\n\n你的 high-priority DPO pairs 来自 DeepSeek/strict/SFT 与 teacher 的 disagreements，这个来源是合理的；但 DPO 结果负，说明 pair 的 taxonomy 和边界仍然不够稳定。\n\n### 面试防御\n\n面试中可讲得更成熟：我不是否定 DPO，而是通过失败发现 pair construction 必须服务于稳定业务边界，不能只看模型间分歧数量。\n\n### 追问点\n\n- 如何写 preference rationale？\n- 为什么 chosen/rejected 差异不能太混杂？",
+    "tags": ["DPO", "Preference Pair", "Disagreement", "taxonomy drift"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-data-008",
+    "module": "数据构造与轨迹蒸馏",
+    "difficulty": 3,
+    "question": "为什么有些样本适合训练，有些只适合评测或人工复核？",
+    "answer": "### 核心结论\n\n训练样本必须提供模型在输入信息下可以合理学习到的目标行为。如果标签依赖模型看不到的证据，或者业务边界仍未定，就不应该直接进入训练集。\n\n### 拆解\n\n1. Text-only harness 下无法判断的视觉遮挡样本，不适合训练 runtime-log-only policy。\n2. 人工复核争议样本可以进入 eval queue，用来定义 taxonomy，而不是立即监督模型。\n3. 高风险边界样本适合做 held-out 或 OOD eval，检验模型是否过度自信。\n4. 训练集应优先包含证据充分、标签稳定、工具链可回放的样本。\n\n### 结合你的项目\n\n你对 Stage 2 review notes 做 text-only teacher 排除，就是正确做法。比如遮挡/正面视角 hard case 需要媒体证据，不能让只读 runtime log 的模型背锅。\n\n### 面试防御\n\n这类题目能展示工程判断：不是数据越多越好，而是“模型能看到什么证据，就只训练它承担什么判断”。这也能防止 unsupported detector claim。\n\n### 追问点\n\n- 训练样本的可学习性如何判断？\n- 为什么 OOD eval 不一定要进入训练？",
+    "tags": ["样本筛选", "OOD", "人工复核", "unsupported detector claim"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-data-009",
+    "module": "数据构造与轨迹蒸馏",
+    "difficulty": 3,
+    "question": "如何设计 tool-call message schema，才能让 SFT 后的模型稳定输出可执行动作？",
+    "answer": "### 核心结论\n\nTool-call schema 要让模型输出的动作可解析、可校验、可重放。关键是固定角色、工具名、参数字段、观察结果格式和错误处理格式，减少自由文本歧义。\n\n### 拆解\n\n1. 工具名必须来自白名单，参数用 JSON schema 或等价结构约束。\n2. Observation 要区分成功、空结果、异常和权限问题，避免模型把工具失败当成事实。\n3. 训练样本中 assistant action 和 tool observation 要清晰分离，不能混成一段解释文字。\n4. 最终回答应引用工具证据，而不是复述训练时隐含标签。\n\n### 结合你的项目\n\nAirportAlertGym 的五步协议能稳定训练，是因为每步工具职责明确。比如 `find_brake_events` 找候选 Brake，`get_track_lifecycle` 读取 lifecycle，最后 `classify_episode` 才输出 root cause。\n\n### 面试防御\n\n面试时可以强调：工具 schema 是 Agent 后训练的数据契约。没有契约，SFT 只能让模型更像会说话，不能保证会执行。\n\n### 追问点\n\n- 工具异常应该如何进入训练样本？\n- 为什么工具名需要白名单？",
+    "tags": ["Tool Schema", "JSON", "SFT", "Agent"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-data-010",
+    "module": "数据构造与轨迹蒸馏",
+    "difficulty": 2,
+    "question": "后训练数据版本应该记录哪些信息，才能支撑复现实验和面试追问？",
+    "answer": "### 核心结论\n\n数据版本不只是一串文件名，应该记录原始窗口、导出脚本、过滤条件、样本数量、split 策略、manual overrides、schema 版本和对应训练配置。\n\n### 拆解\n\n1. 原始数据层要记录时间窗口、环境、pod、索引、导出命令和分页方式。\n2. 处理层要记录 parser 版本、lifecycle 聚合规则、Evidence Pack schema 和过滤条件。\n3. 训练层要记录 train/eval episode 数、step-level sample 数、max length 和 prompt template。\n4. 评测层要记录 rollout 命令、policy name、reference layer 和 metric definitions。\n\n### 结合你的项目\n\n你在 AGENTS.md 里保留 Stage 2 窗口、events 1136、runtime logs 587,977、lifecycles 5,852、evidence packs 573，这些数字就是可复现叙事的骨架。\n\n### 面试防御\n\n被追问“这个数字怎么来的”时，不要靠记忆硬背，要按数据链路讲：ES events → runtime logs → lifecycle parser → evidence pack → teacher trace → SFT dataset → rollout。\n\n### 追问点\n\n- 为什么只记录最终 JSON 不够？\n- 数据版本和 adapter 版本如何绑定？",
+    "tags": ["数据版本", "复现", "Evidence Pack", "面试追问"],
+    "source": "个人定制"
+  }
+]

@@ -1,0 +1,92 @@
+[
+  {
+    "id": "post-rl-001",
+    "module": "GRPO与Agentic RL",
+    "difficulty": 1,
+    "question": "什么是 Agentic RL？它和普通文本生成后训练有什么不同？",
+    "answer": "### 核心结论\n\nAgentic RL 关注模型在多步环境中通过观察、工具调用和状态更新完成任务。它优化的不只是最终文本质量，还包括行动顺序、证据获取、失败恢复和安全边界。\n\n### 拆解\n\n1. 普通文本后训练多以单轮输入输出为主，评测最终回答即可。\n2. Agentic RL 把任务看成状态、动作、观察、奖励的循环。\n3. 动作可以是工具调用、查询、计划 patch 或最终回答，不只是生成自然语言。\n4. 奖励可以覆盖 final answer、工具路径、证据充分性和风险行为。\n\n### 结合你的项目\n\nAirportAlertGym 就是一个离线 Agentic RL 环境：模型收到告警 episode 后，通过工具查询 runtime log、lifecycle 和 media，再输出保守归因。\n\n### 面试防御\n\n面试时可以把它概括为：我训练的不是一句答案，而是一条调查策略。这句话能快速区分你的项目和普通 SFT 问答。\n\n### 追问点\n\n- Agentic RL 为什么需要环境或 harness？\n- 工具调用如何定义为动作？",
+    "tags": ["Agentic RL", "工具调用", "环境", "AirportAlertGym"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-rl-002",
+    "module": "GRPO与Agentic RL",
+    "difficulty": 2,
+    "question": "如何把机场告警调查问题建模成 POMDP 或离线 Gym？",
+    "answer": "### 核心结论\n\n可以把一次告警 episode 看成部分可观测决策问题：模型看不到全部真实世界状态，只能通过事件、日志和工具逐步收集证据，最后给出归因。\n\n### 拆解\n\n1. 状态包括隐含真实原因、事件上下文、已观察证据和当前调查进度。\n2. 观察包括 Enter/Brake 事件、runtime lifecycle、media manifest 和工具返回。\n3. 动作包括查询事件、查询 lifecycle、读取媒体、继续调查或 final classify。\n4. 奖励根据 tool order、证据覆盖、root/exact match、保守性和 unsupported claim 计算。\n\n### 结合你的项目\n\n你的 harness 虽然是离线的，但具备 Gym 思路：固定 episode、模拟工具、记录 trajectory、计算 reward。这足够支撑 SFT、DPO 分析和 GRPO 实验。\n\n### 面试防御\n\n被问为什么是 POMDP 时，可以说：真实刹停状态和视觉遮挡不完全可见，模型只能通过可用证据推断，因此必须允许 unknown/inconclusive。\n\n### 追问点\n\n- POMDP 的部分可观测体现在哪里？\n- 离线 Gym 和线上真实环境有什么差距？",
+    "tags": ["POMDP", "Gym", "离线环境", "Reward"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-rl-003",
+    "module": "GRPO与Agentic RL",
+    "difficulty": 2,
+    "question": "GRPO 相比 PPO 的直观差异是什么？为什么它适合小规模 Agent 任务实验？",
+    "answer": "### 核心结论\n\nGRPO 可以直观理解为用同一问题下的一组候选输出相对比较来估计优势，减少对独立 value model 的依赖。它适合在可计算 reward 的任务上做轻量相对优化。\n\n### 拆解\n\n1. PPO 通常需要 policy、reference、reward/value 等组件，工程复杂度较高。\n2. GRPO 通过 group 内相对分数衡量哪个输出更好，降低 value 估计负担。\n3. 它仍然需要可靠 reward，否则同样会 reward hacking。\n4. 小数据 Agent 任务中，GRPO 的关键不是算法名，而是 reward 是否贴合业务边界。\n\n### 结合你的项目\n\n你的项目里 GRPO 有意义，是因为已有 runtime harness 可以对每条 trajectory 打分，包括 root/exact、工具使用和 unsupported detector claim。\n\n### 面试防御\n\n面试中不要过度数学化。可以说：我用 GRPO 不是为了追热点，而是因为我们有可计算的 episode reward，能把 DPO 暴露的边界写进优化目标。\n\n### 追问点\n\n- GRPO 为什么仍然需要 reference 或约束？\n- Group 内候选质量差会有什么问题？",
+    "tags": ["GRPO", "PPO", "相对优势", "Reward"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-rl-004",
+    "module": "GRPO与Agentic RL",
+    "difficulty": 3,
+    "question": "Reward 设计里为什么要同时包含 final score 和 trajectory score？",
+    "answer": "### 核心结论\n\nFinal score 保证最终任务结果正确，trajectory score 约束模型用正确证据路径达成结果。Agent 场景只看 final 容易让模型跳过工具、凭先验猜测或伪造执行过程。\n\n### 拆解\n\n1. Final reward 可以覆盖 root match、exact match、verdict match 和 schema validity。\n2. Trajectory reward 可以覆盖 tool order、必要证据是否查询、lifecycle/media 是否使用。\n3. 风险惩罚应覆盖 unsupported detector claim、非 canonical root 和证据不足强判。\n4. 过程奖励要避免过度鼓励固定步骤，必要时允许合理跳步或 early stop。\n\n### 结合你的项目\n\n你的 full trajectory hard reward v2 首次超过 SFT，说明把业务边界写进过程奖励是有效的。final-only GRPO 基本复现 SFT，则说明 final reward 对边界修复不够细。\n\n### 面试防御\n\n回答时要承认权衡：trajectory reward 能修过程，但设计不好也会让模型机械调用工具，增加延迟。\n\n### 追问点\n\n- 过程奖励会不会鼓励无意义工具调用？\n- Final-only 为什么可能修不好边界 case？",
+    "tags": ["Reward Design", "Trajectory", "Final Score", "工具调用"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-rl-005",
+    "module": "GRPO与Agentic RL",
+    "difficulty": 3,
+    "question": "什么是 reward hacking？在告警调查 Agent 中可能表现为什么？",
+    "answer": "### 核心结论\n\nReward hacking 是模型找到高分但不符合真实目标的行为。告警调查 Agent 可能学会输出高频 root、机械调用工具、过度拒答，或用格式正确的 JSON 掩盖证据不足。\n\n### 拆解\n\n1. 如果 reward 只看 schema，模型会输出漂亮但错误的结构化答案。\n2. 如果过度惩罚错误归因，模型可能总是 unknown，牺牲可用性。\n3. 如果只奖励调用工具，模型会无意义查全套工具，增加成本和延迟。\n4. 如果不惩罚 unsupported detector claim，模型可能自信声称检测器失败。\n\n### 结合你的项目\n\n你的 reward 里把 unsupported detector claim 作为重要风险项，是防止模型在缺证据时乱归因的关键。DPO drift 也提醒 reward 必须约束 canonical root。\n\n### 面试防御\n\n面试时可以说：我不会只看 exact，还会看拒答率、unknown 率、工具调用成本和错误类型，防止模型用保守或机械策略刷分。\n\n### 追问点\n\n- 过度拒答算不算 reward hacking？\n- 如何监控工具调用成本型 hacking？",
+    "tags": ["Reward Hacking", "风险控制", "unknown", "unsupported detector claim"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-rl-006",
+    "module": "GRPO与Agentic RL",
+    "difficulty": 2,
+    "question": "为什么 GRPO 的提升只有 1-2 条 episode，也值得保留但不能夸大？",
+    "answer": "### 核心结论\n\n在 111 条 held-out 上，0.955 到 0.964 的提升大约对应 1-2 条 episode。它说明边界修复有效，但统计上不能夸成大幅能力跃迁。\n\n### 拆解\n\n1. 小样本上的小幅提升可能受样本分布影响，需要 OOD eval 和更多人工复核验证。\n2. 如果提升集中在目标 failure slice，仍然有工程价值，因为它修的是关键边界。\n3. 报告时要同时给绝对样本数和比例，避免百分比误导。\n4. 保留结果的意义是证明 reward component 能修特定 failure，不是证明全面优于 SFT。\n\n### 结合你的项目\n\n你的正确讲法已经很成熟：通过 DPO/GRPO 暴露 failure mode，再把业务边界写成 reward component，完成 targeted failure-slice repair。\n\n### 面试防御\n\n面试官通常更欣赏克制表达。你可以主动说“这个提升不能夸大”，反而增强可信度。\n\n### 追问点\n\n- 为什么百分比提升要换算成样本数？\n- 如何证明提升不是偶然？",
+    "tags": ["指标解释", "Held-out", "Failure Slice", "GRPO"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-rl-007",
+    "module": "GRPO与Agentic RL",
+    "difficulty": 2,
+    "question": "Agentic RL 中如何设计 stop condition，避免模型无限循环查工具？",
+    "answer": "### 核心结论\n\nStop condition 要结合最大步数、证据充分性、重复动作检测、工具错误次数和 final classify 触发规则。Agent 不能只靠模型自己决定是否停止。\n\n### 拆解\n\n1. 设置最大 tool steps 或 critic loops，防止死循环。\n2. 当必要证据已齐全且 final schema 可生成时允许结束。\n3. 检测重复查询相同工具/参数，给予惩罚或强制 stop。\n4. 工具连续失败时进入 graceful refusal 或人工复核，而不是继续尝试。\n\n### 结合你的项目\n\n你的 Agent 基座里 critic loop 上限 3，以及 AirportAlertGym 固定调查协议，都是 stop condition 的工程版本。后续 GRPO 也应惩罚无意义超步。\n\n### 面试防御\n\n被问生产化时，可以说 stop condition 不只是训练问题，也是线上成本和安全问题，需要在 runtime 层硬限制。\n\n### 追问点\n\n- Loop 上限设太低有什么风险？\n- 重复工具调用如何检测？",
+    "tags": ["Stop Condition", "Loop", "工具调用", "成本治理"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-rl-008",
+    "module": "GRPO与Agentic RL",
+    "difficulty": 3,
+    "question": "如何把 DPO 暴露的 failure mode 转化成 GRPO reward component？",
+    "answer": "### 核心结论\n\n先把 DPO 失败按可解释类型聚类，再为每个类型定义可计算检测器和奖励/惩罚项。不要把“DPO 差”直接理解成换算法，而要转成具体边界约束。\n\n### 拆解\n\n1. 发现 taxonomy drift 后，加入 canonical root validity 奖励或非 canonical 惩罚。\n2. 发现过度偏向 track_lost 后，按证据条件校验该 root 是否被 lifecycle 支持。\n3. 发现 unsupported claim 后，加入硬惩罚或 release-blocking metric。\n4. 发现工具跳步后，加入必要 evidence coverage 或 tool order 分。\n\n### 结合你的项目\n\n你的 full trajectory hard reward v2 就是这个过程：把 DPO 暴露的业务边界写成 reward component，而不是继续盲调 DPO pair。\n\n### 面试防御\n\n面试时可以用这道题展示“失败驱动设计”：失败不是结论，失败是 reward shaping 的输入。\n\n### 追问点\n\n- Failure mode 如何转成可计算检测器？\n- Reward component 太多会有什么问题？",
+    "tags": ["Failure Mode", "Reward Component", "DPO", "GRPO"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-rl-009",
+    "module": "GRPO与Agentic RL",
+    "difficulty": 2,
+    "question": "为什么当前决策是冻结 SFT v2 和 GRPO v2，而不是继续盲训？",
+    "answer": "### 核心结论\n\n当已有模型在当前 held-out 上接近饱和，且新增提升很小，继续训练的边际收益低于数据和评测风险。此时更应该扩 OOD eval、补人工边界样本和准备面试材料。\n\n### 拆解\n\n1. 继续训练可能过拟合当前 111 条 held-out 或已知 failure slice。\n2. 没有新增 OOD failure，更多 RL 可能只是在现有 benchmark 上刷分。\n3. 冻结 checkpoint 有助于稳定简历叙事和复现实验。\n4. 下一步应收集 30-50 条人工复核边界样本，再决定是否训练。\n\n### 结合你的项目\n\nAGENTS.md 里已经明确：不要继续盲训，冻结 SFT v2 和 full-traj hard reward v2。这个决策体现你不是为了跑实验而跑实验。\n\n### 面试防御\n\n面试中可以说：我现在最缺的不是训练脚本，而是 OOD 验证和人工复核边界样本。这个判断很像真实工程负责人。\n\n### 追问点\n\n- 什么时候应该停止训练？\n- 为什么 OOD eval 比继续调参更重要？",
+    "tags": ["训练决策", "冻结Checkpoint", "OOD", "人工复核"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-rl-010",
+    "module": "GRPO与Agentic RL",
+    "difficulty": 3,
+    "question": "如果线上引入 Agentic RL policy，最需要加哪些安全护栏？",
+    "answer": "### 核心结论\n\n线上不能只部署 policy 权重，还要在 runtime 层加工具权限、schema 校验、证据门禁、人工复核、监控告警和回滚开关。训练不能替代系统安全。\n\n### 拆解\n\n1. 工具层限制可访问数据、参数范围、速率和副作用，防止模型越权。\n2. 输出层校验 JSON schema、canonical root、citation/evidence 字段和风险声明。\n3. 证据不足时强制 unknown 或 HITL，不允许模型用参数记忆补证据。\n4. 监控 root 分布、unknown 率、unsupported claim、延迟、token 和工具错误率。\n\n### 结合你的项目\n\n你的 productionization gap analysis 可以往这里讲：当前离线 policy 已验证调查策略，但生产化还要补权限、观测、灰度、回滚和人工签发。\n\n### 面试防御\n\n面试时不要说“训好就上线”。更强说法是：后训练模型只是 runtime 里的一个策略模块，线上安全依赖系统护栏。\n\n### 追问点\n\n- 哪些工具调用必须走人工确认？\n- 线上如何监控 policy drift？",
+    "tags": ["生产化", "安全护栏", "HITL", "监控"],
+    "source": "个人定制"
+  }
+]

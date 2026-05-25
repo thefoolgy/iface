@@ -1,0 +1,92 @@
+[
+  {
+    "id": "post-pref-001",
+    "module": "偏好学习与DPO",
+    "difficulty": 1,
+    "question": "DPO 的直觉是什么？它和传统 RLHF 最大的工程差异在哪里？",
+    "answer": "### 核心结论\n\nDPO 直接用 chosen/rejected 偏好对优化模型，让 chosen 相对 rejected 更可能出现。它的工程优势是不需要在线训练 reward model 和 PPO rollout，但它更依赖偏好数据质量。\n\n### 拆解\n\n1. 传统 RLHF 常包括 reward model 训练和强化学习阶段，工程链路较长。\n2. DPO 把偏好优化转成监督式目标，更容易离线训练和复现。\n3. DPO 仍然需要 reference model 或等价约束，避免模型偏离太远。\n4. 如果 pair 构造错，DPO 会稳定放大错误偏好，不会自动知道业务真相。\n\n### 结合你的项目\n\n你的 DPO 跑完结果为负，正好说明 DPO 不是无脑增强。held-out exact 从 SFT v2 的 0.955 掉到 0.3514，是因为 preference pair 把 taxonomy 带偏。\n\n### 面试防御\n\n面试时可说：DPO 的难点从训练算法转移到了 pair construction 和 taxonomy 稳定性，这也是你从失败实验中学到的核心。\n\n### 追问点\n\n- DPO 为什么不需要显式 reward model？\n- DPO 对 pair 质量有什么要求？",
+    "tags": ["DPO", "RLHF", "Preference", "Reference Model"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-pref-002",
+    "module": "偏好学习与DPO",
+    "difficulty": 2,
+    "question": "为什么 DPO 在你的项目中会导致 taxonomy drift？",
+    "answer": "### 核心结论\n\nTaxonomy drift 是指模型输出的类别边界偏离 canonical root cause 体系。DPO 会强化偏好对中的相对选择，如果 pair 本身把某类边界样本偏向错误 root，模型就会沿这个方向漂移。\n\n### 拆解\n\n1. 偏好对可能来自 teacher 与 candidate disagreement，但 disagreement 不等于 teacher 永远正确。\n2. 如果 chosen 里某个 root 出现过多，模型会学习类别先验而不是证据判断。\n3. 非 canonical root 或表述变体会破坏 exact match 和下游评测。\n4. DPO 优化的是相对偏好，不会自动校正标签体系设计缺陷。\n\n### 结合你的项目\n\n你的 DPO 主要漂到 `track_lost_or_reenter_suspected` 和非 canonical root，这是 pair construction 与 taxonomy 口径没有完全锁定的结果。\n\n### 面试防御\n\n高质量回答要承认失败：我没有把 DPO 结果包装成成功，而是把它作为 GRPO reward v2 的设计动机，说明 reward 需要显式约束 canonical root。\n\n### 追问点\n\n- 如何发现 taxonomy drift？\n- Canonical label schema 如何进入训练和评测？",
+    "tags": ["taxonomy drift", "DPO", "Canonical Label", "失败复盘"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-pref-003",
+    "module": "偏好学习与DPO",
+    "difficulty": 2,
+    "question": "构造 DPO pair 时，chosen 和 rejected 应该只差一个因素吗？为什么？",
+    "answer": "### 核心结论\n\n理想情况下 pair 的差异应尽量聚焦目标偏好，否则模型不知道该学习哪一点。多个因素同时变化会让偏好信号混杂，导致模型学到格式、长度或类别先验等伪相关。\n\n### 拆解\n\n1. 如果 chosen 更长、更礼貌、证据也更多，模型可能只学会输出更长。\n2. 如果 rejected 同时有格式错和 root cause 错，很难判断 DPO 学的是格式还是业务边界。\n3. 边界修复 pair 应尽量让证据输入一致，只改变归因选择和理由。\n4. Pair rationale 要记录偏好原因，方便后续按 failure type 分析。\n\n### 结合你的项目\n\n你的项目中 high-priority DPO pair 来自 disagreements，这是好来源；但下一版应该按 failure slice 拆 pair，例如 association mismatch、track lost、backend missed 分开处理。\n\n### 面试防御\n\n面试时可以讲：DPO 数据不是越多越好，而是每个 pair 要承担清晰教学信号，否则会把模型往不可解释方向推。\n\n### 追问点\n\n- 如何给 preference pair 写 rationale？\n- 长度偏差会如何影响 DPO？",
+    "tags": ["Preference Pair", "变量控制", "Rationale", "DPO"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-pref-004",
+    "module": "偏好学习与DPO",
+    "difficulty": 1,
+    "question": "DPO 里的 reference model 起什么作用？",
+    "answer": "### 核心结论\n\nReference model 提供一个行为锚点，防止训练模型为了偏好对过度偏离原始分布。直觉上，它让模型在变得更偏好 chosen 的同时，不要无约束地漂走。\n\n### 拆解\n\n1. 偏好优化如果没有约束，模型可能牺牲通用语言能力或格式稳定性。\n2. Reference 通常是训练前模型或 SFT baseline，用来计算相对变化。\n3. 约束强弱会影响模型更新幅度，过强学不到偏好，过弱容易漂移。\n4. 在业务场景里，reference 不能替代 schema 校验和 release gate。\n\n### 结合你的项目\n\n你的 DPO 即便有 reference，仍然出现 taxonomy drift，说明 reference 只能限制分布漂移，不能保证业务标签正确。业务正确性必须靠 pair 质量和评测指标约束。\n\n### 面试防御\n\n被问公式时可用直观语言：DPO 不是只让 chosen 概率变高，还比较当前模型相对 reference 对 chosen/rejected 的偏好差异。\n\n### 追问点\n\n- Reference model 通常选哪个 checkpoint？\n- 约束太弱会出现什么问题？",
+    "tags": ["Reference Model", "DPO", "KL", "分布约束"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-pref-005",
+    "module": "偏好学习与DPO",
+    "difficulty": 3,
+    "question": "如何诊断 DPO 训练失败是 pair 数据问题、超参问题，还是评测口径问题？",
+    "answer": "### 核心结论\n\n要按数据、训练、评测三层排查。先看 pair 是否符合业务 taxonomy，再看训练是否过度更新，最后看评测 reference 是否和训练目标一致。\n\n### 拆解\n\n1. 数据层检查 pair 来源、chosen/rejected 分布、root 类别占比、rationale 和重复样本。\n2. 训练层检查 loss 曲线、学习率、beta、adapter 更新幅度和格式退化。\n3. 评测层检查 canonical label、parser、exact/root 定义和 held-out 是否固定。\n4. 如果格式仍稳但 root 大面积漂移，优先怀疑 pair taxonomy，而不是单纯调学习率。\n\n### 结合你的项目\n\n你的 DPO failure 表现为 held-out exact 0.3514，并偏向特定 root，这更像 pair/taxonomy 问题，而不是训练崩溃。后续修复方向应该是重构偏好数据或转向 reward 明确的 GRPO。\n\n### 面试防御\n\n面试时可以展示排查顺序，而不是只说“DPO 效果不好”。这能体现你会处理负实验。\n\n### 追问点\n\n- DPO 的 beta 参数影响什么？\n- 如何做 pair distribution audit？",
+    "tags": ["DPO诊断", "超参", "Pair Audit", "评测口径"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-pref-006",
+    "module": "偏好学习与DPO",
+    "difficulty": 2,
+    "question": "什么时候不应该使用 DPO，而应该回到 SFT 或规则修复？",
+    "answer": "### 核心结论\n\n当偏好边界不稳定、chosen/rejected 无法清晰解释、teacher 本身有系统错误，或失败来自工具/检索问题时，不应急着 DPO。此时应先修数据、规则或 SFT baseline。\n\n### 拆解\n\n1. DPO 适合偏好清晰但模型不稳定选择的场景。\n2. 如果 root cause taxonomy 还在变，DPO 会把临时口径固化进模型。\n3. 如果错误来自 Evidence Pack 缺字段或 tool bug，训练模型只会学会绕过问题。\n4. 如果 SFT baseline 还不稳定，先做偏好训练会增加变量，难以归因。\n\n### 结合你的项目\n\n你的项目里 DPO 失败后没有继续盲训，而是冻结 SFT v2、分析 drift，并把边界写进 GRPO reward。这个决策比继续调 DPO 参数更合理。\n\n### 面试防御\n\n回答时可以说：我把 DPO 当作暴露 failure mode 的工具，而不是必须成功的步骤；负结果也推动了 reward 设计。\n\n### 追问点\n\n- DPO 前置条件有哪些？\n- 为什么工具 bug 不能靠偏好训练解决？",
+    "tags": ["方法选择", "DPO", "规则修复", "SFT"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-pref-007",
+    "module": "偏好学习与DPO",
+    "difficulty": 3,
+    "question": "Final-only DPO 和 trajectory-level preference 有什么区别？",
+    "answer": "### 核心结论\n\nFinal-only preference 只比较最终回答好坏，trajectory-level preference 还比较中间工具使用和证据路径。Agent 场景通常需要关注 trajectory，因为最终答案对了但证据路径错也有风险。\n\n### 拆解\n\n1. Final-only 数据更容易构造，适合只关心最终文本质量的任务。\n2. Trajectory-level 数据能约束工具顺序、参数选择、观察解释和失败恢复。\n3. 如果只看 final，模型可能跳过必要工具，靠先验猜对答案。\n4. Trajectory preference 成本更高，需要对中间步骤有可评测标准。\n\n### 结合你的项目\n\nAirportAlertGym 的价值在于模型必须查 runtime log 和 lifecycle 后再归因，因此 trajectory-level 信号比 final-only 更贴合任务。GRPO full trajectory hard reward v2 超过 SFT，也说明过程奖励有价值。\n\n### 面试防御\n\n面试时可讲：监管或自动化场景里，证据路径本身就是合规要求，不能只看最后一句答对没有。\n\n### 追问点\n\n- 最终答案正确但工具路径错误有什么风险？\n- Trajectory preference 如何标注？",
+    "tags": ["Trajectory", "Final-only", "DPO", "Agent"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-pref-008",
+    "module": "偏好学习与DPO",
+    "difficulty": 2,
+    "question": "如何把人工复核转成偏好数据，而不是只转成单个 gold label？",
+    "answer": "### 核心结论\n\n人工复核可以产生 gold label，也可以产生偏好对。关键是保留“为什么这个答案更好”的理由，并构造一个在证据相同条件下更符合业务边界的 chosen。\n\n### 拆解\n\n1. 先让 reviewer 标注 root cause、verdict、证据充分性和不可判定原因。\n2. 把错误模型输出作为 rejected，把修正后的证据绑定回答作为 chosen。\n3. Rationale 要说明 rejected 错在 unsupported claim、root 错、过度保守还是格式错。\n4. 对于 visual-only 样本，不应构造 text-only DPO pair，除非模型也能看到视觉证据。\n\n### 结合你的项目\n\n你已经有 manual review notes 和 override 表，下一步如果重做 DPO，应从这些人工确认的 boundary slice 生成高质量 pair，而不是从所有 disagreement 中粗放采样。\n\n### 面试防御\n\n被问如何提升 DPO，可以回答：少量高置信 boundary pair 比大量噪声 pair 更有价值，尤其在小数据业务任务里。\n\n### 追问点\n\n- 人工复核 rationale 应包含哪些字段？\n- 为什么 visual-only 样本不能直接做 text-only pair？",
+    "tags": ["人工复核", "Preference Pair", "DPO", "Boundary Slice"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-pref-009",
+    "module": "偏好学习与DPO",
+    "difficulty": 3,
+    "question": "DPO 结果变差时，如何在简历或面试中把它讲成加分项？",
+    "answer": "### 核心结论\n\n负实验本身不是加分项，加分的是你能解释为什么失败、它暴露了什么系统问题，以及你如何把失败转化为下一步设计。要把 DPO 讲成 failure mode discovery。\n\n### 拆解\n\n1. 先报真实结果，不粉饰：DPO held-out exact 从 SFT v2 明显下降。\n2. 解释失败形态：taxonomy drift、非 canonical root、某些 boundary 被错误强化。\n3. 说明工程处理：冻结 checkpoint、保留 rollout、做 disagreement analysis，不继续盲训。\n4. 讲转化：把 drift 暴露的边界写入 GRPO reward component 做 targeted repair。\n\n### 结合你的项目\n\n你的标准说法可以是：DPO 失败不是最终模型，但它暴露了 preference pair 的边界污染，推动我们把业务约束显式 reward 化，最终 GRPO v2 在边界切片上修复了 1-2 个 episode。\n\n### 面试防御\n\n注意不要把负实验包装得过头。成熟表达是“它不是成功结果，是决策依据”。\n\n### 追问点\n\n- 面试官问 DPO 失败是否说明你不会调参怎么办？\n- 如何证明你不是 cherry-pick 最好结果？",
+    "tags": ["面试表达", "负实验", "DPO", "GRPO"],
+    "source": "个人定制"
+  },
+  {
+    "id": "post-pref-010",
+    "module": "偏好学习与DPO",
+    "difficulty": 2,
+    "question": "偏好学习里的“更好”应如何拆成可执行的 rubric？",
+    "answer": "### 核心结论\n\n更好不能停留在主观描述，应拆成可标注、可复查、可统计的 rubric，例如证据支持、root 正确、格式合规、保守性、工具路径和风险声明。\n\n### 拆解\n\n1. 证据支持：结论是否被 Evidence Pack、runtime log 或工具观察实际支持。\n2. 业务正确：root cause、verdict、event match 是否符合 canonical taxonomy。\n3. 格式合规：JSON/schema 是否可解析，字段是否齐全。\n4. 风险控制：证据不足时是否拒绝强判，是否避免 unsupported detector claim。\n5. 过程质量：工具顺序、参数选择和中间解释是否合理。\n\n### 结合你的项目\n\n你的项目可以把 rubric 对齐到 root/exact、unsupported detector claim、tool/lifecycle/media usage、canonical root、evidence boundary。这样偏好数据和 GRPO reward 才能同源。\n\n### 面试防御\n\n面试时说 rubric，比说“人工觉得好”可信得多。企业面试官关心的是标准能否被团队复用。\n\n### 追问点\n\n- Rubric 太复杂会有什么问题？\n- 如何让不同 reviewer 标注一致？",
+    "tags": ["Rubric", "偏好标注", "证据支持", "unsupported detector claim"],
+    "source": "个人定制"
+  }
+]
